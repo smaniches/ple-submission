@@ -1,0 +1,2 @@
+# Pinned for reproducible builds (install runs once in debian:bookworm).
+websockets==13.0

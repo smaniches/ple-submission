@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+dev/local.env
+.env
+runs/
+.DS_Store
