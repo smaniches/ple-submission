@@ -93,7 +93,9 @@ def figure1_architecture() -> None:
   ]
   for text, y in steps:
     box(ax, 0.045, y, 0.255, 0.085, text, fc="#f4faf5", ec="#2f7d3a", fs=6.7)
-  arrow(ax, 0.315, 0.215, 0.315, 0.50, "missing:\nfix & re-verify", color="#a5432f")
+  arrow(ax, 0.30, 0.2175, 0.30, 0.5175, "", color="#a5432f")
+  ax.text(0.348, 0.3675, "missing: fix & re-verify", rotation=90,
+          ha="center", va="center", fontsize=6.4, color="#a5432f")
   ax.text(0.20, 0.095, "always ends: done + summary before the deadline",
           ha="center", fontsize=6.6, style="italic")
 
@@ -101,9 +103,10 @@ def figure1_architecture() -> None:
   box(ax, 0.44, 0.36, 0.24, 0.28,
       "ModelClient (OpenAI-compatible)\nretries 429/5xx, never 400\n"
       "usage frames + cost ledger\ncompaction at token budget\n"
-      "tool calls or fenced-JSON fallback", fc="#eef3fb", fs=7.0)
-  arrow(ax, 0.38, 0.52, 0.438, 0.52, "prompts")
-  arrow(ax, 0.438, 0.42, 0.38, 0.42, "actions", color="#2f7d3a")
+      "tool calls or fenced-JSON fallback", fc="#eef3fb", fs=6.8)
+  arrow(ax, 0.38, 0.55, 0.438, 0.55, "prompts / tool results")
+  arrow(ax, 0.438, 0.42, 0.38, 0.42, "", color="#2f7d3a")
+  ax.text(0.409, 0.398, "actions", ha="center", fontsize=6.4, color="#2f7d3a")
 
   box(ax, 0.72, 0.52, 0.26, 0.13,
       "Stage 2: egress proxy ->\ngoogle-cloud/gemma-4-26b\n(Google-supplied key)",
@@ -112,8 +115,10 @@ def figure1_architecture() -> None:
       "Dev only (host-ruled allowed):\ncloudflared tunnel -> Caddy\n"
       "auth gate -> vLLM Gemma-4-26B\non our Kaggle GPU",
       fc="#f9f2dc", ec="#8a6d1f", fs=7.0)
-  arrow(ax, 0.68, 0.56, 0.718, 0.585, "MODEL_BASE_URL")
-  arrow(ax, 0.68, 0.44, 0.718, 0.375, "same interface")
+  arrow(ax, 0.68, 0.56, 0.718, 0.585, "")
+  arrow(ax, 0.68, 0.44, 0.718, 0.375, "")
+  ax.text(0.70, 0.49, "MODEL_BASE_URL\n(same interface, both legs)",
+          ha="center", fontsize=6.3, color="#3b6ea5")
 
   # Session flow into the loop.
   arrow(ax, 0.28, 0.798, 0.24, 0.722, "task session")
