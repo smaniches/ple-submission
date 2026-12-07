@@ -77,12 +77,14 @@ def next_message(request: dict) -> dict:
     return call("c2", "finish", {"summary": "done"})
 
   if "mcp.txt" in text:
-    if not _wrote(messages, "mcp.txt") and not _tool_result(messages, MCP_WORD):
+    if _wrote(messages, "mcp.txt"):
+      return call("c4", "finish", {"summary": "done"})
+    word = _tool_result(messages, MCP_WORD)
+    if word is None:
       if not any("mcp_call" in json.dumps(m) for m in messages):
         return call("c1", "mcp_list_tools", {"server": "apps"})
       return call("c2", "mcp_call",
                   {"server": "apps", "tool": "secret_word", "arguments": {}})
-    word = _tool_result(messages, MCP_WORD) or "MISSING"
     return call("c3", "write_file", {"path": "mcp.txt", "content": word + "\n"})
 
   if "memo.md" in text:  # --cancel-test task: write a little, then finish
