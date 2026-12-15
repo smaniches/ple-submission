@@ -1,0 +1,110 @@
+# Dev-set run for the PLE entry, on GitHub Actions (Docker host).
+# The submission repo is public, so Actions minutes are free; this replaces a
+# local Docker daemon (the control-plane box has none and <1 GB free RAM).
+#
+# Requires repository secrets:
+#   HF_TOKEN        Hugging Face read token (dataset google/physical-engineerings-last-exam is gated=auto)
+#   MODEL_API_KEY   bearer key checked by dev/host/Caddyfile in front of the tunnel
+#
+# The model endpoint is the private Kaggle GPU kernel dev/serve_gemma_kernel.py
+# (T4 x2, vLLM, cloudflared). Pass its https URL as model_base_url.
+#
+# Dev runs must declare an openai-compatible model: kit mode rejects
+# --model-base-url for google-cloud/*. This workflow rewrites submission.yaml
+# for the run; the final submission commit switches model_api back to
+# google-cloud/gemma-4-26b (hosts allow the switch after artifacts are made).
+
+name: ple-dev
+on:
+  workflow_dispatch:
+    inputs:
+      model_base_url:
+        description: "https URL of the tunneled Gemma server, ending /v1"
+        required: true
+      tasks:
+        description: "comma-separated dev task ids (blank = all 29)"
+        required: false
+        default: ""
+      trials:
+        description: "concurrent tasks"
+        required: false
+        default: "2"
+
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk (world images need headroom)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+      - name: Clone the official kit (pinned)
+        run: |
+          git clone --depth 1 https://github.com/google-research/ple.git /tmp/ple
+          git -C /tmp/ple rev-parse HEAD
+      - name: Install Harbor + websockets
+        run: uv tool install harbor==0.20.0 --with websockets
+      - name: Write local env (never committed)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          umask 077
+          {
+            echo "MODEL_API_KEY=${MODEL_API_KEY}"
+            echo "JUDGE_BASE_URL=${{ inputs.model_base_url }}"
+            echo "JUDGE_API_KEY=${MODEL_API_KEY}"
+            echo "JUDGE_MODEL=gemma-4-26b"
+          } > "$RUNNER_TEMP/local.env"
+          if [ -z "${HF_TOKEN}" ]; then echo "::error::HF_TOKEN secret is missing"; exit 1; fi
+      - name: Declare the dev model (openai-compatible only)
+        run: |
+          python3 - <<'EOF'
+          import re, pathlib
+          p = pathlib.Path("submission.yaml")
+          s = p.read_text()
+          s = re.sub(r"(?m)^model_api:.*$", "model_api: openai-compatible/gemma-4-26b", s)
+          p.write_text(s)
+          print([l for l in s.splitlines() if l.startswith("model_api")])
+          EOF
+      - name: Kit check (build, model, smoke, MCP)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          cd /tmp/ple
+          uv run python -m kit check "$GITHUB_WORKSPACE" \
+            --env-file "$RUNNER_TEMP/local.env" \
+            --model-base-url "${{ inputs.model_base_url }}"
+      - name: Dev run (writes artifacts/)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          cd /tmp/ple
+          TASKS="${{ inputs.tasks }}"
+          if [ -n "$TASKS" ]; then ARG="--tasks $TASKS"; else ARG=""; fi
+          uv run python eval/run.py "$GITHUB_WORKSPACE" $ARG \
+            --env-file "$RUNNER_TEMP/local.env" \
+            --model-base-url "${{ inputs.model_base_url }}" \
+            --trials "${{ inputs.trials }}"
+      - name: Show run summary
+        if: always()
+        run: |
+          ls -la artifacts | head -35 || true
+          du -sh artifacts || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ple-artifacts
+          path: |
+            artifacts
+            runs
+          if-no-files-found: warn
+          retention-days: 14
